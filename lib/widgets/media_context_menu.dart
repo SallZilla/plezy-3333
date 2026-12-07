@@ -45,6 +45,8 @@ import '../utils/snackbar_helper.dart';
 import '../utils/dialogs.dart';
 import '../utils/downloads_folder_actions.dart';
 import '../services/external_player_service.dart';
+import '../services/cast/cast_launcher.dart';
+import '../services/cast/cast_service.dart';
 import 'collection_picker_dialog.dart';
 import '../screens/plex_match_screen.dart';
 import '../screens/media_detail_screen.dart';
@@ -757,6 +759,8 @@ class MediaContextMenuState extends State<MediaContextMenu> {
       // so we don't fan out to an arbitrary client.
       if (menu.itemBackend != null && mediaKind.hasFileInfo)
         _MenuAction(value: 'fileinfo', icon: Symbols.info_rounded, label: t.mediaMenu.fileInfo),
+      if (CastService.isSupportedPlatform && isMovieOrEpisode && menu.itemServerOnline)
+        _MenuAction(value: 'cast', icon: Symbols.cast_rounded, label: 'Cast to device'),
       if (PlatformDetector.supportsExternalPlayers() && isMovieOrEpisode)
         _MenuAction(
           value: 'play_external',
@@ -946,6 +950,9 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         break;
       case 'fileinfo':
         await _showFileInfo(context);
+        break;
+      case 'cast':
+        await _handleCast(context);
         break;
       case 'play_external':
         await _handlePlayExternal(context);
@@ -1774,6 +1781,17 @@ class MediaContextMenuState extends State<MediaContextMenu> {
         showErrorSnackBar(context, t.collections.deleteFailedWithError(error: localizedErrorReason(e)));
       }
     }
+  }
+
+  /// Cast the item to a Google Cast receiver (Android).
+  Future<void> _handleCast(BuildContext context) async {
+    final item = _mediaItem!;
+    final client = _tryGetMediaClientForItem();
+    if (client == null) {
+      showErrorSnackBar(context, t.messages.errorLoading(error: t.errors.reasonUnreachable));
+      return;
+    }
+    await CastLauncher.castItem(context, item: item, client: client);
   }
 
   /// Handle play in external player action
