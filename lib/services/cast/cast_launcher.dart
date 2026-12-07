@@ -19,7 +19,16 @@ import 'cast_service.dart';
 class CastLauncher {
   CastLauncher._();
 
-  static Future<void> castItem(BuildContext context, {required MediaItem item, required MediaServerClient client}) async {
+  /// [startPosition] overrides the saved resume point (the in-player button
+  /// passes the live position). [onLoaded] runs once the receiver has accepted
+  /// the media, e.g. so the caller can pause local playback.
+  static Future<void> castItem(
+    BuildContext context, {
+    required MediaItem item,
+    required MediaServerClient client,
+    Duration? startPosition,
+    VoidCallback? onLoaded,
+  }) async {
     final cast = CastService.instance;
 
     if (!await cast.ensureInitialized()) {
@@ -42,7 +51,8 @@ class CastLauncher {
     }
 
     try {
-      final resume = (item.viewOffsetMs ?? 0) > 0 ? Duration(milliseconds: item.viewOffsetMs!) : null;
+      final resume =
+          startPosition ?? ((item.viewOffsetMs ?? 0) > 0 ? Duration(milliseconds: item.viewOffsetMs!) : null);
       final target = await client.resolveExternalPlayback(item, position: resume);
       if (target == null || target.url.isEmpty) {
         if (context.mounted) showErrorSnackBar(context, 'No playable stream found for this item.');
@@ -69,12 +79,40 @@ class CastLauncher {
         if (context.mounted) showErrorSnackBar(context, 'Cast session is not ready.');
         return;
       }
+      onLoaded?.call();
       if (context.mounted) {
         await showCastRemote(context, title: item.displayTitle, subtitle: item.displaySubtitle);
       }
     } catch (e, st) {
       appLogger.e('Cast failed', error: e, stackTrace: st);
       if (context.mounted) showErrorSnackBar(context, 'Cast failed: $e');
+    }
+  }
+
+  /// Toolbar entry (home screen): opens the remote when a session is active,
+  /// otherwise lets the user pick and connect to a device.
+  static Future<void> openFromToolbar(BuildContext context) async {
+    final cast = CastService.instance;
+    if (!await cast.ensureInitialized()) {
+      if (context.mounted) {
+        showErrorSnackBar(context, 'Google Cast is not available on this device (Google Play services required).');
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    if (cast.isConnected) {
+      await showCastRemote(context);
+      return;
+    }
+    final device = await showCastDevicePicker(context);
+    if (device == null || !context.mounted) return;
+    await cast.connect(device);
+    final connected = await _waitForConnection(cast);
+    if (!context.mounted) return;
+    if (connected) {
+      showAppSnackBar(context, 'Connected to ${device.name}. Open a movie or episode menu and choose Cast to device.');
+    } else {
+      showErrorSnackBar(context, 'Could not connect to ${device.name}.');
     }
   }
 

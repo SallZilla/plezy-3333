@@ -242,7 +242,7 @@ extension _PlexVideoControlsTrackMethods on _PlexVideoControlsState {
       onToggleAlwaysOnTop: _toggleAlwaysOnTop,
     );
 
-    return TrackChapterControls(
+    final controls = TrackChapterControls(
       player: widget.player,
       chapters: _chapters,
       chaptersLoaded: _chaptersLoaded,
@@ -251,5 +251,48 @@ extension _PlexVideoControlsTrackMethods on _PlexVideoControlsState {
       onSeekCompleted: widget.onSeekCompleted,
       hideChaptersAndQueue: hideChaptersAndQueue,
     );
+
+    // Google Cast (Android phones/tablets only; hidden on TV and live TV).
+    if (!CastService.isSupportedPlatform || PlatformDetector.isTV() || widget.isLive) return controls;
+    return Row(mainAxisSize: MainAxisSize.min, children: [_buildCastButton(), controls]);
+  }
+
+  Widget _buildCastButton() {
+    return ListenableBuilder(
+      listenable: CastService.instance,
+      builder: (context, _) {
+        final connected = CastService.instance.isConnected;
+        return VideoControlButton(
+          icon: connected ? Symbols.cast_connected_rounded : Symbols.cast_rounded,
+          isActive: connected,
+          tooltip: 'Cast',
+          onPressed: _castCurrentItem,
+        );
+      },
+    );
+  }
+
+  /// Sends what is playing to a Cast device from the current position and
+  /// pauses local playback once the receiver has accepted it.
+  Future<void> _castCurrentItem() async {
+    final metadata = widget.metadata;
+    final serverId = metadata.serverId;
+    final client = serverId == null
+        ? null
+        : context.read<MultiServerProvider>().serverManager.getClient(ServerId(serverId));
+    if (client == null) {
+      showErrorSnackBar(context, 'Cannot cast: server is unavailable.');
+      return;
+    }
+    widget.chromeController.cancelAutoHide();
+    final player = widget.player;
+    await CastLauncher.castItem(
+      context,
+      item: metadata,
+      client: client,
+      startPosition: player.state.position,
+      onLoaded: () => unawaited(player.pause()),
+    );
+    if (mounted) _startHideTimer();
   }
 }

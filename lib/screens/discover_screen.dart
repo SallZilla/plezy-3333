@@ -4,6 +4,8 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../services/cast/cast_launcher.dart';
+import '../services/cast/cast_service.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import '../widgets/server_activities_button.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -887,6 +889,26 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 onNavigateDown: _focusContentFromAppBar,
                 actions: [
                   FocusableAction(icon: Symbols.refresh_rounded, iconColor: foregroundColor, onPressed: manualRefresh),
+                  // Google Cast (Android phones/tablets)
+                  if (CastService.isSupportedPlatform && !PlatformDetector.isTV())
+                    FocusableAction(
+                      onPressed: () => CastLauncher.openFromToolbar(context),
+                      child: ListenableBuilder(
+                        listenable: CastService.instance,
+                        builder: (context, _) {
+                          final connected = CastService.instance.isConnected;
+                          return IconButton(
+                            icon: AppIcon(
+                              connected ? Symbols.cast_connected_rounded : Symbols.cast_rounded,
+                              fill: connected ? 1 : 0,
+                              color: connected ? colorScheme.primary : foregroundColor,
+                            ),
+                            onPressed: () => CastLauncher.openFromToolbar(context),
+                            tooltip: 'Cast',
+                          );
+                        },
+                      ),
+                    ),
                   // Watch Together
                   FocusableAction(
                     onPressed: openWatchTogether,
