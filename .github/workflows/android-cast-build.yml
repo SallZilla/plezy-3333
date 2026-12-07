@@ -1,8 +1,10 @@
 name: Android Cast build
 
-# Fork-only workflow: builds an installable (debug-signed) arm64 APK from the
-# Cast branch. No secrets needed; android/app/build.gradle.kts falls back to
-# debug signing when key.properties is absent.
+# Fork-only workflow: builds an installable arm64 APK from the Cast branch.
+# The release build type is left UNSIGNED when key.properties is absent (an
+# unsigned APK fails to install), so this signs with a throwaway key that is
+# generated once and kept in the Actions cache. That keeps the signature stable
+# between runs so new builds update the installed app in place.
 on:
   push:
     branches:
@@ -38,6 +40,26 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile --no-example
+
+      - name: Restore CI signing key
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ci-keystore.jks
+          key: cast-ci-keystore-v1
+
+      - name: Configure Android signing
+        run: |
+          if [ ! -f ci-keystore.jks ]; then
+            keytool -genkeypair -keystore ci-keystore.jks -storepass android -keypass android \
+              -alias cast -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Plezy Cast CI"
+          fi
+          cp ci-keystore.jks android/app/upload-keystore.jks
+          cat > android/key.properties << EOF
+          storePassword=android
+          keyPassword=android
+          keyAlias=cast
+          storeFile=upload-keystore.jks
+          EOF
 
       - name: Build APK (arm64)
         run: flutter build apk --release --target-platform android-arm64
