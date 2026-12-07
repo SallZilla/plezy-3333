@@ -1,0 +1,49 @@
+name: Android Cast build
+
+# Fork-only workflow: builds an installable (debug-signed) arm64 APK from the
+# Cast branch. No secrets needed; android/app/build.gradle.kts falls back to
+# debug signing when key.properties is absent.
+on:
+  push:
+    branches:
+      - feature/google-cast
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: "3.47.1"
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile --no-example
+
+      - name: Build APK (arm64)
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: plezy-cast-arm64
+          path: build/app/outputs/flutter-apk/app-release.apk
