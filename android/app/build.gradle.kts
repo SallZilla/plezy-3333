@@ -488,6 +488,10 @@ dependencies {
   mpvAarNatives(mpvAarDependency)
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
+  // Google Cast sender (CastContext + MediaRouter discovery). Needs Google Play
+  // services on the device; CastPlugin reports Cast as unavailable without it.
+  implementation("com.google.android.gms:play-services-cast-framework:21.5.0")
+
   // Android TV Watch Next integration
   implementation("androidx.tvprovider:tvprovider:1.1.0")
 

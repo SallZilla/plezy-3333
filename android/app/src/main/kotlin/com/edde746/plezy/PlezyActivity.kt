@@ -29,6 +29,7 @@ import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import com.edde746.mpv.MediaCodecQuery
 import com.edde746.plezy.car.CarRestrictionsMonitor
+import com.edde746.plezy.cast.CastPlugin
 import com.edde746.plezy.deeplink.DeepLinkPlugin
 import com.edde746.plezy.exoplayer.ExoPlayerPlugin
 import com.edde746.plezy.mpv.MpvAudioPlayerPlugin
@@ -1007,6 +1008,7 @@ class PlezyActivity : FlutterActivity() {
     }
 
     flutterEngine.plugins.add(WatchNextPlugin())
+    flutterEngine.plugins.add(CastPlugin())
     flutterEngine.plugins.add(deepLinkPlugin)
 
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PIP_CHANNEL).setMethodCallHandler { call, result ->
